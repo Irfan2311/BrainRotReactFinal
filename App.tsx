@@ -1,131 +1,85 @@
-/**
- * Sample React Native App
- * https://github.com/facebook/react-native
- *
- * @format
- */
+import React, { useEffect, useState } from 'react';
+import { View, Text, FlatList, StyleSheet, SafeAreaView, Image, ActivityIndicator } from 'react-native';
+import UsageStats from './android/app/src/nativeModules/usagestatsmodule';
 
-import React from 'react';
-import type {PropsWithChildren} from 'react';
-import {
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  useColorScheme,
-  View,
-} from 'react-native';
+type UsageStat = {
+  packageName: string;
+  appName: string;
+  icon: string | null;
+  usageTime: number;
+};
 
-import {
-  Colors,
-  DebugInstructions,
-  Header,
-  LearnMoreLinks,
-  ReloadInstructions,
-} from 'react-native/Libraries/NewAppScreen';
+const App = () => {
+  const [usageData, setUsageData] = useState<UsageStat[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-type SectionProps = PropsWithChildren<{
-  title: string;
-}>;
+  useEffect(() => {
+    const now = Date.now();
+    const start = now - 24 * 60 * 60 * 1000; // last 24 hours
 
-function Section({children, title}: SectionProps): React.JSX.Element {
-  const isDarkMode = useColorScheme() === 'dark';
-  return (
-    <View style={styles.sectionContainer}>
-      <Text
-        style={[
-          styles.sectionTitle,
-          {
-            color: isDarkMode ? Colors.white : Colors.black,
-          },
-        ]}>
-        {title}
-      </Text>
-      <Text
-        style={[
-          styles.sectionDescription,
-          {
-            color: isDarkMode ? Colors.light : Colors.dark,
-          },
-        ]}>
-        {children}
-      </Text>
+    UsageStats.getUsageStatsWithAppInfo(start, now)
+      .then((data: UsageStat[]) => {
+        const sorted = [...data].sort((a, b) => b.usageTime - a.usageTime);
+        setUsageData(sorted);
+        setLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (err instanceof Error) {
+          setError(err.message);
+        } else if (typeof err === 'string') {
+          setError(err);
+        } else {
+          setError('Unknown error occurred');
+        }
+        setLoading(false);
+      });
+  }, []);
+
+  const renderItem = ({ item }: { item: UsageStat }) => (
+    <View style={styles.item}>
+      {item.icon ? (
+        <Image source={{ uri: `data:image/png;base64,${item.icon}` }} style={styles.icon} />
+      ) : (
+        <View style={styles.iconPlaceholder} />
+      )}
+      <View style={styles.textContainer}>
+        <Text style={styles.appName}>{item.appName}</Text>
+        <Text style={styles.packageName}>{item.packageName}</Text>
+      </View>
+      <Text style={styles.time}>{(item.usageTime / 1000 / 60).toFixed(1)} mins</Text>
     </View>
   );
-}
-
-function App(): React.JSX.Element {
-  const isDarkMode = useColorScheme() === 'dark';
-
-  const backgroundStyle = {
-    backgroundColor: isDarkMode ? Colors.darker : Colors.lighter,
-  };
-
-  /*
-   * To keep the template simple and small we're adding padding to prevent view
-   * from rendering under the System UI.
-   * For bigger apps the recommendation is to use `react-native-safe-area-context`:
-   * https://github.com/AppAndFlow/react-native-safe-area-context
-   *
-   * You can read more about it here:
-   * https://github.com/react-native-community/discussions-and-proposals/discussions/827
-   */
-  const safePadding = '5%';
 
   return (
-    <View style={backgroundStyle}>
-      <StatusBar
-        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
-        backgroundColor={backgroundStyle.backgroundColor}
-      />
-      <ScrollView
-        style={backgroundStyle}>
-        <View style={{paddingRight: safePadding}}>
-          <Header/>
-        </View>
-        <View
-          style={{
-            backgroundColor: isDarkMode ? Colors.black : Colors.white,
-            paddingHorizontal: safePadding,
-            paddingBottom: safePadding,
-          }}>
-          <Section title="Step One">
-            Edit <Text style={styles.highlight}>App.tsx</Text> to change this
-            screen and then come back to see your edits.
-          </Section>
-          <Section title="See Your Changes">
-            <ReloadInstructions />
-          </Section>
-          <Section title="Debug">
-            <DebugInstructions />
-          </Section>
-          <Section title="Learn More">
-            Read the docs to discover what to do next:
-          </Section>
-          <LearnMoreLinks />
-        </View>
-      </ScrollView>
-    </View>
+    <SafeAreaView style={styles.container}>
+      <Text style={styles.title}>App Usage - Last 24 hours</Text>
+      {loading && <ActivityIndicator size="large" color="#007AFF" />}
+      {error && <Text style={styles.error}>{error}</Text>}
+      {!loading && !error && (
+        <FlatList
+          data={usageData}
+          keyExtractor={(item) => item.packageName}
+          renderItem={renderItem}
+          ListEmptyComponent={<Text style={styles.noData}>No usage data available.</Text>}
+        />
+      )}
+    </SafeAreaView>
   );
-}
+};
 
 const styles = StyleSheet.create({
-  sectionContainer: {
-    marginTop: 32,
-    paddingHorizontal: 24,
-  },
-  sectionTitle: {
-    fontSize: 24,
-    fontWeight: '600',
-  },
-  sectionDescription: {
-    marginTop: 8,
-    fontSize: 18,
-    fontWeight: '400',
-  },
-  highlight: {
-    fontWeight: '700',
-  },
+  container: { flex: 1, padding: 16, backgroundColor: '#fff' },
+  title: { fontSize: 24, fontWeight: 'bold', marginBottom: 12, textAlign: 'center' },
+  item: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderColor: '#ccc' },
+  icon: { width: 40, height: 40, marginRight: 12, borderRadius: 8 },
+  iconPlaceholder: { width: 40, height: 40, marginRight: 12, backgroundColor: '#ccc', borderRadius: 8 },
+  textContainer: { flex: 1 },
+  appName: { fontSize: 16, fontWeight: '600' },
+  packageName: { fontSize: 12, color: '#666' },
+  time: { fontSize: 16, fontWeight: '600', color: '#007AFF' },
+  error: { color: 'red', fontSize: 16, marginVertical: 20, textAlign: 'center' },
+  noData: { fontSize: 16, fontStyle: 'italic', textAlign: 'center', marginTop: 20 },
 });
 
 export default App;
