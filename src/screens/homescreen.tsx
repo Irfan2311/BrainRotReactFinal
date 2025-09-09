@@ -25,10 +25,10 @@ const HomeScreen: React.FC<Props> = ({ navigation }) => {
     <ScrollView style={styles.container}>
       {/* Hero Section */}
       <View style={styles.hero}>
-        <Image
-          source={require("../../assets/brain.png")}
+        {/* <Image
+          source={require("../../assets/brain.jpg")}
           style={styles.heroImage}
-        />
+        /> */}
         <Text style={styles.heroTitle}>Welcome back, John!</Text>
         <Text style={styles.heroSubtitle}>
           Track your focus, screen time, and daily scores all in one place.
